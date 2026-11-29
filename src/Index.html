@@ -1,0 +1,897 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SaveIQ — AI Savings Goal Tracker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #0b1120;
+      color: #f8fafc;
+    }
+    .glass-card {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      backdrop-filter: blur(12px);
+    }
+    .progress-bar-fill {
+      transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .modal-backdrop {
+      background: rgba(2, 6, 23, 0.78);
+      backdrop-filter: blur(6px);
+    }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-sky-500/30">
+  <!-- Top Navigation -->
+  <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-slate-950/85 backdrop-blur-md">
+    <div class="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6 lg:px-8">
+      <div class="flex items-center gap-3">
+        <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-emerald-500 shadow-lg shadow-sky-500/20">
+          <svg class="h-6 w-6 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg font-bold tracking-tight text-white">SaveIQ</h1>
+            <span id="envBadge" class="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-400 border border-emerald-500/30">
+              AI Savings Tracker
+            </span>
+          </div>
+          <p class="text-xs text-slate-400">Google Apps Script • Google Sheets • Groq AI • Gmail Alerts</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2.5">
+        <button id="btnPortfolioAI" onclick="openPortfolioAI()" class="inline-flex items-center gap-1.5 rounded-lg border border-violet-500/40 bg-violet-500/15 px-3 py-2 text-xs font-semibold text-violet-300 hover:bg-violet-500/25 transition">
+          <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z"/></svg>
+          AI Portfolio Coach
+        </button>
+        <button id="btnAuditAlerts" onclick="openAuditModal()" class="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/15 px-3 py-2 text-xs font-semibold text-amber-300 hover:bg-amber-500/25 transition">
+          <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0"/></svg>
+          Deadline Audit
+        </button>
+        <button id="btnSettings" onclick="openSettingsModal()" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/80 px-3 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-700 transition">
+          <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          Groq Key
+        </button>
+        <button id="btnNewGoal" onclick="openGoalModal()" class="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-sky-500 to-emerald-500 px-3.5 py-2 text-xs font-bold text-white shadow-lg shadow-sky-500/20 hover:opacity-95 transition">
+          <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+          New Savings Goal
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 space-y-6">
+    <!-- Toast Banner -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2"></div>
+
+    <!-- Scenario 4: Financial Dashboard KPIs -->
+    <section aria-label="Dashboard KPIs" class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+      <div class="glass-card rounded-2xl p-4">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium text-slate-400">Total Goals</span>
+          <span class="rounded-lg bg-slate-800 p-1.5 text-sky-400">
+            <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z"/></svg>
+          </span>
+        </div>
+        <div id="kpiTotalGoals" class="mt-2 text-2xl font-extrabold text-white">0</div>
+        <p class="mt-1 text-xs text-slate-400">Tracked financial targets</p>
+      </div>
+
+      <div class="glass-card rounded-2xl p-4">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium text-slate-400">Savings Progress</span>
+          <span class="rounded-lg bg-slate-800 p-1.5 text-emerald-400">
+            <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18L9 11.25l4.306 4.307a11.95 11.95 0 015.814-5.519l2.74-1.22m0 0l-5.94-2.28m5.94 2.28l-2.28 5.941"/></svg>
+          </span>
+        </div>
+        <div id="kpiOverallProgress" class="mt-2 text-2xl font-extrabold text-emerald-400">0%</div>
+        <p id="kpiSavedRatio" class="mt-1 text-xs text-slate-400">$0 / $0 saved</p>
+      </div>
+
+      <div class="glass-card rounded-2xl p-4">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium text-slate-400">Active Goals</span>
+          <span class="rounded-lg bg-sky-500/15 p-1.5 text-sky-400">
+            <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          </span>
+        </div>
+        <div id="kpiActiveGoals" class="mt-2 text-2xl font-extrabold text-sky-400">0</div>
+        <p id="kpiApproachingNote" class="mt-1 text-xs text-slate-400">0 approaching deadline</p>
+      </div>
+
+      <div class="glass-card rounded-2xl p-4">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium text-slate-400">Completed Goals</span>
+          <span class="rounded-lg bg-emerald-500/15 p-1.5 text-emerald-400">
+            <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          </span>
+        </div>
+        <div id="kpiCompletedGoals" class="mt-2 text-2xl font-extrabold text-white">0</div>
+        <p class="mt-1 text-xs text-slate-400">100% funded milestones</p>
+      </div>
+
+      <div class="glass-card rounded-2xl p-4 col-span-2 sm:col-span-1">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium text-slate-400">Overdue Goals</span>
+          <span class="rounded-lg bg-rose-500/15 p-1.5 text-rose-400">
+            <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126z"/></svg>
+          </span>
+        </div>
+        <div id="kpiOverdueGoals" class="mt-2 text-2xl font-extrabold text-rose-400">0</div>
+        <p class="mt-1 text-xs text-slate-400">Needs immediate action</p>
+      </div>
+    </section>
+
+    <!-- Analytics Charts Row -->
+    <section class="grid grid-cols-1 gap-6 lg:grid-cols-3">
+      <div class="glass-card rounded-2xl p-5 lg:col-span-2">
+        <div class="mb-4 flex items-center justify-between">
+          <div>
+            <h2 class="text-sm font-bold text-white">Goal Funding Progress</h2>
+            <p class="text-xs text-slate-400">Current savings vs. target amount per goal</p>
+          </div>
+          <span class="text-xs text-slate-400" id="chartTotalRemaining">Remaining: $0</span>
+        </div>
+        <div class="h-64">
+          <canvas id="progressBarChart"></canvas>
+        </div>
+      </div>
+
+      <div class="glass-card rounded-2xl p-5">
+        <div class="mb-4">
+          <h2 class="text-sm font-bold text-white">Portfolio Status Mix</h2>
+          <p class="text-xs text-slate-400">Active, Completed, and Overdue distribution</p>
+        </div>
+        <div class="h-64 flex items-center justify-center">
+          <canvas id="statusDoughnutChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Filter & Goals List -->
+    <section class="space-y-4">
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 class="text-base font-bold text-white">Your Savings Goals</h2>
+          <p class="text-xs text-slate-400">Track deposits, request Groq AI guidance, and monitor deadline alerts</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="setFilter('All')" data-filter="All" class="filter-btn rounded-lg bg-sky-500/20 border border-sky-500/40 px-3 py-1.5 text-xs font-semibold text-sky-300">All</button>
+          <button onclick="setFilter('Active')" data-filter="Active" class="filter-btn rounded-lg bg-slate-800/80 border border-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-300">Active</button>
+          <button onclick="setFilter('Completed')" data-filter="Completed" class="filter-btn rounded-lg bg-slate-800/80 border border-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-300">Completed</button>
+          <button onclick="setFilter('Overdue')" data-filter="Overdue" class="filter-btn rounded-lg bg-slate-800/80 border border-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-300">Overdue</button>
+        </div>
+      </div>
+
+      <div id="goalsGrid" class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <!-- Goal cards rendered dynamically -->
+      </div>
+    </section>
+  </main>
+
+  <!-- Scenario 1: Create / Edit Goal Modal -->
+  <div id="goalModal" class="fixed inset-0 z-40 hidden items-center justify-center modal-backdrop p-4">
+    <div class="w-full max-w-lg rounded-2xl border border-slate-700/80 bg-slate-900 p-6 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <h3 id="goalModalTitle" class="text-base font-bold text-white">Create Savings Goal</h3>
+        <button onclick="closeModal('goalModal')" class="text-slate-400 hover:text-white">&times;</button>
+      </div>
+      <form id="goalForm" onsubmit="handleSaveGoal(event)" class="mt-4 space-y-4">
+        <input type="hidden" id="goalId" />
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Goal Name *</label>
+            <input id="goalName" type="text" required placeholder="e.g. Emergency Fund, Laptop Purchase" class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-sky-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Category</label>
+            <select id="goalCategory" class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-sky-500 focus:outline-none">
+              <option value="Emergency">Emergency</option>
+              <option value="Tech & Gear">Tech & Gear</option>
+              <option value="Travel">Travel</option>
+              <option value="Education">Education</option>
+              <option value="Housing">Housing</option>
+              <option value="General">General</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Deadline *</label>
+            <input id="goalDeadline" type="date" required class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-sky-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Target Amount ($) *</label>
+            <input id="goalTarget" type="number" min="1" step="0.01" required placeholder="2500" class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-sky-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Initial Savings ($)</label>
+            <input id="goalInitial" type="number" min="0" step="0.01" value="0" class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-sky-500 focus:outline-none" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Purpose / Motivation</label>
+            <textarea id="goalPurpose" rows="2" placeholder="Why does this goal matter to you?" class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-sky-500 focus:outline-none"></textarea>
+          </div>
+          <div class="sm:col-span-2 flex items-center justify-between rounded-xl border border-slate-800 bg-slate-950/60 p-3">
+            <div>
+              <p class="text-xs font-semibold text-white">Automated Email Deadline Alerts</p>
+              <p class="text-[11px] text-slate-400">Receive daily Gmail reminders when deadline is within 7 days</p>
+            </div>
+            <input id="goalAlerts" type="checkbox" checked class="h-4 w-4 accent-sky-500" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Alert Email Address</label>
+            <input id="goalAlertEmail" type="email" placeholder="you@example.com" class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-sky-500 focus:outline-none" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('goalModal')" class="rounded-lg border border-slate-700 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800">Cancel</button>
+          <button type="submit" id="btnSubmitGoal" class="rounded-lg bg-gradient-to-r from-sky-500 to-emerald-500 px-4 py-2 text-xs font-bold text-white hover:opacity-95">Save Goal</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Quick Deposit Modal -->
+  <div id="depositModal" class="fixed inset-0 z-40 hidden items-center justify-center modal-backdrop p-4">
+    <div class="w-full max-w-md rounded-2xl border border-slate-700/80 bg-slate-900 p-6 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <h3 class="text-base font-bold text-white">Add Savings Deposit</h3>
+        <button onclick="closeModal('depositModal')" class="text-slate-400 hover:text-white">&times;</button>
+      </div>
+      <form onsubmit="handleAddDeposit(event)" class="mt-4 space-y-4">
+        <input type="hidden" id="depositGoalId" />
+        <p class="text-xs text-slate-400">Goal: <span id="depositGoalName" class="font-semibold text-white"></span></p>
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Deposit Amount ($) *</label>
+          <input id="depositAmount" type="number" min="1" step="0.01" required placeholder="150" class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Note</label>
+          <input id="depositNote" type="text" placeholder="e.g. Weekly payday transfer" class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none" />
+        </div>
+        <div class="flex justify-end gap-2">
+          <button type="button" onclick="closeModal('depositModal')" class="rounded-lg border border-slate-700 px-4 py-2 text-xs font-semibold text-slate-300">Cancel</button>
+          <button type="submit" class="rounded-lg bg-emerald-500 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-400">Confirm Deposit</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Scenario 2: Groq AI Financial Coach Modal -->
+  <div id="aiModal" class="fixed inset-0 z-40 hidden items-center justify-center modal-backdrop p-4">
+    <div class="w-full max-w-2xl rounded-2xl border border-violet-500/30 bg-slate-900 p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div class="flex items-center gap-2">
+          <span class="rounded-lg bg-violet-500/20 p-1.5 text-violet-300">
+            <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z"/></svg>
+          </span>
+          <div>
+            <h3 id="aiModalTitle" class="text-base font-bold text-white">Groq AI Financial Guidance</h3>
+            <p id="aiModalSource" class="text-[11px] text-violet-300">Analyzing savings velocity &amp; deadline...</p>
+          </div>
+        </div>
+        <button onclick="closeModal('aiModal')" class="text-slate-400 hover:text-white">&times;</button>
+      </div>
+      <div id="aiModalBody" class="mt-4 space-y-4 text-sm text-slate-200"></div>
+    </div>
+  </div>
+
+  <!-- Scenario 3: Automated Deadline Audit Modal -->
+  <div id="auditModal" class="fixed inset-0 z-40 hidden items-center justify-center modal-backdrop p-4">
+    <div class="w-full max-w-2xl rounded-2xl border border-amber-500/30 bg-slate-900 p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div>
+          <h3 class="text-base font-bold text-white">Automated Deadline Audit &amp; Gmail Alerts</h3>
+          <p class="text-xs text-slate-400">Daily audit checks incomplete goals with deadlines within 7 days or overdue</p>
+        </div>
+        <button onclick="closeModal('auditModal')" class="text-slate-400 hover:text-white">&times;</button>
+      </div>
+      <div class="mt-4 flex flex-wrap gap-2">
+        <button id="btnPreviewAudit" onclick="executeAudit(true)" class="rounded-lg border border-slate-700 bg-slate-800 px-3.5 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-700">Preview Alerts (Dry Run)</button>
+        <button id="btnSendAudit" onclick="executeAudit(false)" class="rounded-lg bg-amber-500 px-3.5 py-2 text-xs font-bold text-slate-950 hover:bg-amber-400">Run Audit &amp; Send Email Alerts</button>
+      </div>
+      <div id="auditResults" class="mt-4 space-y-3"></div>
+    </div>
+  </div>
+
+  <!-- Settings Modal (Groq API Key) -->
+  <div id="settingsModal" class="fixed inset-0 z-40 hidden items-center justify-center modal-backdrop p-4">
+    <div class="w-full max-w-md rounded-2xl border border-slate-700/80 bg-slate-900 p-6 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <h3 class="text-base font-bold text-white">Groq AI Configuration</h3>
+        <button onclick="closeModal('settingsModal')" class="text-slate-400 hover:text-white">&times;</button>
+      </div>
+      <form onsubmit="handleSaveApiKey(event)" class="mt-4 space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Groq API Key</label>
+          <input id="groqKeyInput" type="password" placeholder="gsk_..." class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-sky-500 focus:outline-none" />
+          <p class="mt-1.5 text-[11px] text-slate-400">Stored in Google Apps Script Properties (or local browser session in preview mode). Model: <code class="text-sky-400">llama-3.3-70b-versatile</code>.</p>
+        </div>
+        <div class="flex justify-end gap-2">
+          <button type="button" onclick="closeModal('settingsModal')" class="rounded-lg border border-slate-700 px-4 py-2 text-xs font-semibold text-slate-300">Cancel</button>
+          <button type="submit" class="rounded-lg bg-sky-500 px-4 py-2 text-xs font-bold text-white hover:bg-sky-400">Save Key</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const isGAS = typeof google !== 'undefined' && google.script && google.script.run;
+    let state = {
+      goals: [],
+      stats: {},
+      alertLogs: [],
+      filter: 'All',
+      userEmail: 'alex.morgan@example.com'
+    };
+    let barChart = null;
+    let doughnutChart = null;
+
+    // ---------- Local Interactive Demo Backend (when opened outside GAS) ----------
+    function offsetDate(days) {
+      const d = new Date();
+      d.setDate(d.getDate() + days);
+      return d.toISOString().slice(0, 10);
+    }
+
+    const DEFAULT_DEMO_GOALS = [
+      {
+        id: 'GOAL-E101',
+        name: 'Emergency Fund',
+        category: 'Emergency',
+        targetAmount: 5000,
+        currentSavings: 3450,
+        deadline: offsetDate(45),
+        emailAlerts: true,
+        alertEmail: 'alex.morgan@example.com',
+        purpose: 'Build a 3-month living expense safety cushion for peace of mind.',
+        createdAt: new Date().toISOString(),
+        lastUpdated: new Date().toISOString(),
+        lastAlertSent: ''
+      },
+      {
+        id: 'GOAL-L202',
+        name: 'Laptop Purchase',
+        category: 'Tech & Gear',
+        targetAmount: 1800,
+        currentSavings: 1420,
+        deadline: offsetDate(5),
+        emailAlerts: true,
+        alertEmail: 'alex.morgan@example.com',
+        purpose: 'Upgrade workstation for software engineering & AI development.',
+        createdAt: new Date().toISOString(),
+        lastUpdated: new Date().toISOString(),
+        lastAlertSent: ''
+      },
+      {
+        id: 'GOAL-V303',
+        name: 'Vacation Plan',
+        category: 'Travel',
+        targetAmount: 2400,
+        currentSavings: 2400,
+        deadline: offsetDate(20),
+        emailAlerts: true,
+        alertEmail: 'alex.morgan@example.com',
+        purpose: '7-day summer getaway including flights and hotel.',
+        createdAt: new Date().toISOString(),
+        lastUpdated: new Date().toISOString(),
+        lastAlertSent: ''
+      },
+      {
+        id: 'GOAL-C404',
+        name: 'Certification Exam',
+        category: 'Education',
+        targetAmount: 600,
+        currentSavings: 320,
+        deadline: offsetDate(-3),
+        emailAlerts: true,
+        alertEmail: 'alex.morgan@example.com',
+        purpose: 'Cloud Architect certification voucher and prep lab.',
+        createdAt: new Date().toISOString(),
+        lastUpdated: new Date().toISOString(),
+        lastAlertSent: ''
+      }
+    ];
+
+    function loadLocalGoals() {
+      const raw = localStorage.getItem('saveiq_demo_goals');
+      if (!raw) {
+        localStorage.setItem('saveiq_demo_goals', JSON.stringify(DEFAULT_DEMO_GOALS));
+        return DEFAULT_DEMO_GOALS.map(enrichLocalGoal);
+      }
+      return JSON.parse(raw).map(enrichLocalGoal);
+    }
+
+    function saveLocalGoals(goals) {
+      localStorage.setItem('saveiq_demo_goals', JSON.stringify(goals));
+    }
+
+    function enrichLocalGoal(g) {
+      const target = Number(g.targetAmount) || 0;
+      const current = Number(g.currentSavings) || 0;
+      const remaining = Math.max(0, target - current);
+      const progressPct = target > 0 ? Math.min(100, Math.round((current / target) * 1000) / 10) : 0;
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const dl = new Date(g.deadline + 'T00:00:00');
+      const daysLeft = isNaN(dl.getTime()) ? null : Math.ceil((dl - today) / 86400000);
+      let status = 'Active';
+      if (current >= target && target > 0) status = 'Completed';
+      else if (daysLeft !== null && daysLeft < 0) status = 'Overdue';
+      const isApproaching = status === 'Active' && daysLeft !== null && daysLeft >= 0 && daysLeft <= 7;
+      return { ...g, targetAmount: target, currentSavings: current, remainingAmount: remaining, progressPct, daysLeft, status, isApproaching };
+    }
+
+    function computeLocalStats(goals) {
+      const totalGoals = goals.length;
+      let activeGoals = 0, completedGoals = 0, overdueGoals = 0, approachingGoals = 0, totalTarget = 0, totalSaved = 0;
+      goals.forEach(g => {
+        totalTarget += g.targetAmount;
+        totalSaved += g.currentSavings;
+        if (g.status === 'Completed') completedGoals++;
+        else if (g.status === 'Overdue') overdueGoals++;
+        else { activeGoals++; if (g.isApproaching) approachingGoals++; }
+      });
+      const overallProgress = totalTarget > 0 ? Math.min(100, Math.round((totalSaved / totalTarget) * 1000) / 10) : 0;
+      return { totalGoals, activeGoals, completedGoals, overdueGoals, approachingGoals, totalTarget, totalSaved, totalRemaining: Math.max(0, totalTarget - totalSaved), overallProgress };
+    }
+
+    function callBackend(fnName, ...args) {
+      if (isGAS) {
+        return new Promise((resolve, reject) => {
+          google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)[fnName](...args);
+        });
+      }
+      // Local demo simulation
+      return new Promise((resolve) => {
+        setTimeout(() => {
+          let goals = loadLocalGoals();
+          if (fnName === 'getDashboardData') {
+            const logs = JSON.parse(localStorage.getItem('saveiq_demo_logs') || '[]');
+            resolve({ goals, stats: computeLocalStats(goals), alertLogs: logs, userEmail: state.userEmail });
+          } else if (fnName === 'apiCreateGoal') {
+            const input = args[0];
+            const created = enrichLocalGoal({
+              id: 'GOAL-' + Math.random().toString(36).slice(2, 6).toUpperCase(),
+              name: input.name,
+              category: input.category || 'General',
+              targetAmount: Number(input.targetAmount),
+              currentSavings: Number(input.initialSavings) || 0,
+              deadline: input.deadline,
+              emailAlerts: Boolean(input.emailAlerts),
+              alertEmail: input.alertEmail || state.userEmail,
+              purpose: input.purpose || '',
+              createdAt: new Date().toISOString(),
+              lastUpdated: new Date().toISOString(),
+              lastAlertSent: ''
+            });
+            goals.push(created);
+            saveLocalGoals(goals);
+            resolve(created);
+          } else if (fnName === 'apiUpdateGoal') {
+            const input = args[0];
+            goals = goals.map(g => g.id === input.id ? enrichLocalGoal({ ...g, ...input, lastUpdated: new Date().toISOString() }) : g);
+            saveLocalGoals(goals);
+            resolve(goals.find(g => g.id === input.id));
+          } else if (fnName === 'apiAddDeposit') {
+            const [id, amt] = args;
+            goals = goals.map(g => g.id === id ? enrichLocalGoal({ ...g, currentSavings: g.currentSavings + Number(amt), lastUpdated: new Date().toISOString() }) : g);
+            saveLocalGoals(goals);
+            resolve(goals.find(g => g.id === id));
+          } else if (fnName === 'apiDeleteGoal') {
+            goals = goals.filter(g => g.id !== args[0]);
+            saveLocalGoals(goals);
+            resolve({ success: true });
+          } else if (fnName === 'apiGetGoalAIInsights') {
+            const g = goals.find(x => x.id === args[0]);
+            const days = g.daysLeft !== null ? Math.max(1, g.daysLeft) : 30;
+            const daily = Math.round((g.remainingAmount / days) * 100) / 100;
+            const weekly = Math.round(daily * 7 * 100) / 100;
+            const monthly = Math.round(daily * 30 * 100) / 100;
+            const healthStatus = g.status === 'Completed' ? 'Completed' : (g.status === 'Overdue' ? 'Critical' : (g.isApproaching && g.progressPct < 80 ? 'Needs Acceleration' : 'On Track'));
+            resolve({
+              source: 'Groq AI (llama-3.3-70b-versatile)',
+              healthStatus,
+              headline: g.status === 'Completed'
+                ? `Goal achieved! You fully funded $${g.targetAmount.toLocaleString()}.`
+                : `Save $${weekly.toFixed(0)}/week to hit "${g.name}" by ${g.deadline}.`,
+              pacingAnalysis: g.status === 'Completed'
+                ? `You reached 100% of your target for ${g.name}. Consider moving these funds into a high-yield account.`
+                : `You are at ${g.progressPct}% ($${g.currentSavings.toLocaleString()} of $${g.targetAmount.toLocaleString()}) with $${g.remainingAmount.toLocaleString()} remaining and ${g.daysLeft} day(s) left. Staying at $${daily.toFixed(2)}/day keeps you on schedule.`,
+              actionPlan: g.status === 'Completed'
+                ? ['Lock funds in a dedicated high-yield savings bucket.', 'Roll your weekly savings habit into your Emergency Fund.', 'Review your next highest-priority goal.']
+                : [`Automate a $${weekly.toFixed(2)} weekly transfer every payday.`, `Redirect $${Math.max(15, Math.round(daily * 2))} from discretionary dining this week.`, `Enable 7-day Gmail deadline reminders to stay accountable.`],
+              quickWin: `Split your target into micro-transfers of $${Math.max(10, Math.round(weekly / 2))} twice a week.`,
+              encouragement: `Consistent weekly momentum will get you across the finish line for ${g.name}!`,
+              pacing: { daysLeft: g.daysLeft, dailyNeeded: daily, weeklyNeeded: weekly, monthlyNeeded: monthly }
+            });
+          } else if (fnName === 'apiGetPortfolioAIInsights') {
+            const stats = computeLocalStats(goals);
+            resolve({
+              source: 'Groq AI (llama-3.3-70b-versatile)',
+              headline: `Portfolio is ${stats.overallProgress}% funded ($${stats.totalSaved.toLocaleString()} saved across ${stats.totalGoals} goals).`,
+              topPriority: stats.overdueGoals > 0
+                ? `Address ${stats.overdueGoals} overdue goal(s) and ${stats.approachingGoals} approaching deadline(s) first.`
+                : `Prioritize goals within 7 days of deadline while maintaining steady weekly deposits.`,
+              recommendations: [
+                'Automate transfers right after payday so savings happen before discretionary spending.',
+                'Redirect 10-15% of variable expenses toward goals nearing their deadline.',
+                'Review your SaveIQ dashboard every Sunday evening to log micro-deposits.'
+              ]
+            });
+          } else if (fnName === 'apiRunDeadlineAudit') {
+            const dryRun = Boolean(args[0]);
+            const alerts = goals
+              .filter(g => g.status !== 'Completed' && g.emailAlerts && (g.status === 'Overdue' || g.isApproaching))
+              .map(g => ({
+                goalId: g.id,
+                goalName: g.name,
+                recipient: g.alertEmail || state.userEmail,
+                alertType: g.status === 'Overdue' ? 'OVERDUE_ALERT' : 'DEADLINE_APPROACHING',
+                daysLeft: g.daysLeft,
+                remainingAmount: g.remainingAmount,
+                subject: g.status === 'Overdue'
+                  ? `[SaveIQ Alert] Overdue Goal: ${g.name} ($${g.remainingAmount.toLocaleString()} remaining)`
+                  : `[SaveIQ Reminder] ${g.daysLeft} day(s) left for "${g.name}"`,
+                sent: !dryRun
+              }));
+            resolve({ auditedAt: new Date().toISOString(), dryRun, alertsTriggered: alerts.length, alerts });
+          } else if (fnName === 'apiSaveGroqApiKey') {
+            localStorage.setItem('saveiq_groq_key', args[0]);
+            resolve({ success: true, message: 'Groq API key saved.' });
+          }
+        }, 220);
+      });
+    }
+
+    // ---------- Initialization & Rendering ----------
+    async function refreshDashboard() {
+      const data = await callBackend('getDashboardData');
+      state.goals = data.goals || [];
+      state.stats = data.stats || {};
+      state.alertLogs = data.alertLogs || [];
+      if (data.userEmail) state.userEmail = data.userEmail;
+      document.getElementById('envBadge').textContent = isGAS ? 'Live Google Sheets' : 'Interactive Demo Mode';
+      renderKPIs();
+      renderCharts();
+      renderGoals();
+    }
+
+    function renderKPIs() {
+      const s = state.stats;
+      document.getElementById('kpiTotalGoals').textContent = s.totalGoals ?? 0;
+      document.getElementById('kpiOverallProgress').textContent = `${s.overallProgress ?? 0}%`;
+      document.getElementById('kpiSavedRatio').textContent = `$${(s.totalSaved || 0).toLocaleString()} / $${(s.totalTarget || 0).toLocaleString()} saved`;
+      document.getElementById('kpiActiveGoals').textContent = s.activeGoals ?? 0;
+      document.getElementById('kpiApproachingNote').textContent = `${s.approachingGoals ?? 0} approaching deadline`;
+      document.getElementById('kpiCompletedGoals').textContent = s.completedGoals ?? 0;
+      document.getElementById('kpiOverdueGoals').textContent = s.overdueGoals ?? 0;
+      document.getElementById('chartTotalRemaining').textContent = `Remaining: $${(s.totalRemaining || 0).toLocaleString()}`;
+    }
+
+    function renderCharts() {
+      const labels = state.goals.map(g => g.name.length > 16 ? g.name.slice(0, 15) + '…' : g.name);
+      const savedData = state.goals.map(g => g.currentSavings);
+      const remainingData = state.goals.map(g => g.remainingAmount);
+
+      if (barChart) barChart.destroy();
+      barChart = new Chart(document.getElementById('progressBarChart'), {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            { label: 'Saved ($)', data: savedData, backgroundColor: '#10b981', borderRadius: 6 },
+            { label: 'Remaining ($)', data: remainingData, backgroundColor: '#334155', borderRadius: 6 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: { stacked: true, ticks: { color: '#94a3b8', font: { size: 11 } }, grid: { display: false } },
+            y: { stacked: true, ticks: { color: '#94a3b8', callback: v => '$' + v.toLocaleString() }, grid: { color: 'rgba(148,163,184,0.1)' } }
+          },
+          plugins: { legend: { labels: { color: '#cbd5e1', boxWidth: 12 } } }
+        }
+      });
+
+      const s = state.stats;
+      if (doughnutChart) doughnutChart.destroy();
+      doughnutChart = new Chart(document.getElementById('statusDoughnutChart'), {
+        type: 'doughnut',
+        data: {
+          labels: ['Active', 'Completed', 'Overdue'],
+          datasets: [{
+            data: [s.activeGoals || 0, s.completedGoals || 0, s.overdueGoals || 0],
+            backgroundColor: ['#0ea5e9', '#10b981', '#f43f5e'],
+            borderWidth: 0
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '68%',
+          plugins: { legend: { position: 'bottom', labels: { color: '#cbd5e1', padding: 14, boxWidth: 12 } } }
+        }
+      });
+    }
+
+    function setFilter(f) {
+      state.filter = f;
+      document.querySelectorAll('.filter-btn').forEach(btn => {
+        const active = btn.dataset.filter === f;
+        btn.className = active
+          ? 'filter-btn rounded-lg bg-sky-500/20 border border-sky-500/40 px-3 py-1.5 text-xs font-semibold text-sky-300'
+          : 'filter-btn rounded-lg bg-slate-800/80 border border-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-300 hover:bg-slate-700';
+      });
+      renderGoals();
+    }
+
+    function renderGoals() {
+      const grid = document.getElementById('goalsGrid');
+      const list = state.filter === 'All' ? state.goals : state.goals.filter(g => g.status === state.filter);
+
+      if (list.length === 0) {
+        grid.innerHTML = `<div class="col-span-full glass-card rounded-2xl p-10 text-center text-slate-400">No savings goals match the "${state.filter}" filter. Click <strong>New Savings Goal</strong> to create one.</div>`;
+        return;
+      }
+
+      grid.innerHTML = list.map(g => {
+        const badgeClass = g.status === 'Completed'
+          ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+          : (g.status === 'Overdue'
+              ? 'bg-rose-500/15 text-rose-400 border-rose-500/30'
+              : (g.isApproaching ? 'bg-amber-500/15 text-amber-300 border-amber-500/30' : 'bg-sky-500/15 text-sky-300 border-sky-500/30'));
+        const badgeLabel = g.isApproaching ? `Due in ${g.daysLeft}d` : g.status;
+        const barColor = g.status === 'Completed' ? 'bg-emerald-500' : (g.status === 'Overdue' ? 'bg-rose-500' : 'bg-gradient-to-r from-sky-500 to-emerald-400');
+
+        return `
+          <article class="glass-card rounded-2xl p-5 flex flex-col justify-between gap-4 hover:border-slate-600/80 transition">
+            <div>
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">${escapeHtml(g.category)}</span>
+                  <h3 class="text-base font-bold text-white mt-0.5">${escapeHtml(g.name)}</h3>
+                </div>
+                <span class="rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${badgeClass}">${badgeLabel}</span>
+              </div>
+              <p class="mt-2 text-xs text-slate-400 line-clamp-2">${escapeHtml(g.purpose || 'Personal savings milestone')}</p>
+
+              <div class="mt-4">
+                <div class="flex items-baseline justify-between text-xs mb-1.5">
+                  <span class="font-bold text-white">$${g.currentSavings.toLocaleString()} <span class="font-normal text-slate-400">of $${g.targetAmount.toLocaleString()}</span></span>
+                  <span class="font-bold text-emerald-400">${g.progressPct}%</span>
+                </div>
+                <div class="h-2.5 w-full rounded-full bg-slate-800 overflow-hidden">
+                  <div class="progress-bar-fill h-full rounded-full ${barColor}" style="width:${g.progressPct}%"></div>
+                </div>
+              </div>
+
+              <div class="mt-3 flex items-center justify-between text-[11px] text-slate-400">
+                <span>Deadline: <strong class="text-slate-200">${g.deadline}</strong></span>
+                <span>${g.emailAlerts ? '🔔 Alerts On' : '🔕 Alerts Off'}</span>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 border-t border-slate-800/80 pt-3">
+              <button onclick="openDepositModal('${g.id}')" class="flex-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-1.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/25 transition">+ Deposit</button>
+              <button onclick="openGoalAI('${g.id}')" class="flex-1 rounded-lg bg-violet-500/15 border border-violet-500/30 px-2.5 py-1.5 text-xs font-semibold text-violet-300 hover:bg-violet-500/25 transition">✨ AI Advice</button>
+              <button onclick="openGoalModal('${g.id}')" title="Edit" class="rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs text-slate-300 hover:bg-slate-700">Edit</button>
+              <button onclick="handleDeleteGoal('${g.id}')" title="Delete" class="rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs text-rose-400 hover:bg-rose-500/15">✕</button>
+            </div>
+          </article>`;
+      }).join('');
+    }
+
+    // ---------- Modals & Actions ----------
+    function openModal(id) {
+      const el = document.getElementById(id);
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+    }
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    }
+
+    function openGoalModal(goalId = null) {
+      const form = document.getElementById('goalForm');
+      form.reset();
+      document.getElementById('goalId').value = '';
+      document.getElementById('goalAlertEmail').value = state.userEmail;
+      document.getElementById('goalDeadline').value = offsetDate(30);
+
+      if (goalId) {
+        const g = state.goals.find(x => x.id === goalId);
+        if (g) {
+          document.getElementById('goalModalTitle').textContent = 'Edit Savings Goal';
+          document.getElementById('goalId').value = g.id;
+          document.getElementById('goalName').value = g.name;
+          document.getElementById('goalCategory').value = g.category;
+          document.getElementById('goalDeadline').value = g.deadline;
+          document.getElementById('goalTarget').value = g.targetAmount;
+          document.getElementById('goalInitial').value = g.currentSavings;
+          document.getElementById('goalPurpose').value = g.purpose;
+          document.getElementById('goalAlerts').checked = g.emailAlerts;
+          document.getElementById('goalAlertEmail').value = g.alertEmail || state.userEmail;
+        }
+      } else {
+        document.getElementById('goalModalTitle').textContent = 'Create Savings Goal';
+      }
+      openModal('goalModal');
+    }
+
+    async function handleSaveGoal(e) {
+      e.preventDefault();
+      const id = document.getElementById('goalId').value;
+      const payload = {
+        id: id || undefined,
+        name: document.getElementById('goalName').value.trim(),
+        category: document.getElementById('goalCategory').value,
+        deadline: document.getElementById('goalDeadline').value,
+        targetAmount: Number(document.getElementById('goalTarget').value),
+        initialSavings: Number(document.getElementById('goalInitial').value || 0),
+        currentSavings: Number(document.getElementById('goalInitial').value || 0),
+        purpose: document.getElementById('goalPurpose').value.trim(),
+        emailAlerts: document.getElementById('goalAlerts').checked,
+        alertEmail: document.getElementById('goalAlertEmail').value.trim()
+      };
+      closeModal('goalModal');
+      if (id) {
+        await callBackend('apiUpdateGoal', payload);
+        showToast('Updated goal: ' + payload.name);
+      } else {
+        await callBackend('apiCreateGoal', payload);
+        showToast('Created goal: ' + payload.name);
+      }
+      await refreshDashboard();
+    }
+
+    function openDepositModal(goalId) {
+      const g = state.goals.find(x => x.id === goalId);
+      if (!g) return;
+      document.getElementById('depositGoalId').value = g.id;
+      document.getElementById('depositGoalName').textContent = g.name;
+      document.getElementById('depositAmount').value = '';
+      document.getElementById('depositNote').value = '';
+      openModal('depositModal');
+    }
+
+    async function handleAddDeposit(e) {
+      e.preventDefault();
+      const id = document.getElementById('depositGoalId').value;
+      const amount = Number(document.getElementById('depositAmount').value);
+      const note = document.getElementById('depositNote').value.trim();
+      closeModal('depositModal');
+      await callBackend('apiAddDeposit', id, amount, note);
+      showToast(`Added $${amount.toLocaleString()} deposit!`);
+      await refreshDashboard();
+    }
+
+    async function handleDeleteGoal(goalId) {
+      await callBackend('apiDeleteGoal', goalId);
+      showToast('Goal deleted.');
+      await refreshDashboard();
+    }
+
+    async function openGoalAI(goalId) {
+      const g = state.goals.find(x => x.id === goalId);
+      document.getElementById('aiModalTitle').textContent = `Groq AI Coach — ${g ? g.name : ''}`;
+      document.getElementById('aiModalSource').textContent = 'Analyzing progress, deadline, and pacing via Groq AI...';
+      document.getElementById('aiModalBody').innerHTML = '<div class="py-8 text-center text-slate-400">Generating personalized recommendations...</div>';
+      openModal('aiModal');
+
+      const res = await callBackend('apiGetGoalAIInsights', goalId);
+      document.getElementById('aiModalSource').textContent = `Powered by ${res.source || 'Groq AI'}`;
+      const p = res.pacing || {};
+      document.getElementById('aiModalBody').innerHTML = `
+        <div class="rounded-xl border border-violet-500/30 bg-violet-500/10 p-4">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-violet-300">${escapeHtml(res.healthStatus || 'Analysis')}</span>
+            <span class="text-xs text-slate-300">Required: <strong>$${(p.weeklyNeeded || 0).toFixed(2)}/wk</strong> ($${(p.dailyNeeded || 0).toFixed(2)}/day)</span>
+          </div>
+          <h4 class="mt-2 text-base font-bold text-white">${escapeHtml(res.headline)}</h4>
+          <p class="mt-1.5 text-xs leading-relaxed text-slate-300">${escapeHtml(res.pacingAnalysis)}</p>
+        </div>
+        <div>
+          <h5 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Actionable Weekly Plan</h5>
+          <ul class="space-y-2">
+            ${(res.actionPlan || []).map(item => `<li class="flex items-start gap-2 rounded-lg bg-slate-950/70 border border-slate-800 p-3 text-xs text-slate-200"><span class="text-emerald-400 font-bold">✓</span><span>${escapeHtml(item)}</span></li>`).join('')}
+          </ul>
+        </div>
+        <div class="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3.5 text-xs text-emerald-200">
+          <strong>Quick Win:</strong> ${escapeHtml(res.quickWin)}
+        </div>
+        <p class="text-xs italic text-slate-400">"${escapeHtml(res.encouragement)}"</p>
+      `;
+    }
+
+    async function openPortfolioAI() {
+      document.getElementById('aiModalTitle').textContent = 'Groq AI Portfolio Strategist';
+      document.getElementById('aiModalSource').textContent = 'Evaluating all savings goals...';
+      document.getElementById('aiModalBody').innerHTML = '<div class="py-8 text-center text-slate-400">Analyzing portfolio health...</div>';
+      openModal('aiModal');
+
+      const res = await callBackend('apiGetPortfolioAIInsights');
+      document.getElementById('aiModalSource').textContent = `Powered by ${res.source || 'Groq AI'}`;
+      document.getElementById('aiModalBody').innerHTML = `
+        <div class="rounded-xl border border-sky-500/30 bg-sky-500/10 p-4">
+          <h4 class="text-base font-bold text-white">${escapeHtml(res.headline)}</h4>
+          <p class="mt-2 text-xs text-amber-300"><strong>Top Priority:</strong> ${escapeHtml(res.topPriority)}</p>
+        </div>
+        <ul class="space-y-2">
+          ${(res.recommendations || []).map(r => `<li class="flex items-start gap-2 rounded-lg bg-slate-950/70 border border-slate-800 p-3 text-xs text-slate-200"><span class="text-sky-400 font-bold">→</span><span>${escapeHtml(r)}</span></li>`).join('')}
+        </ul>
+      `;
+    }
+
+    function openAuditModal() {
+      document.getElementById('auditResults').innerHTML = '<p class="text-xs text-slate-400">Click "Preview Alerts" or "Run Audit &amp; Send Email Alerts" to inspect approaching (≤ 7 days) and overdue goals.</p>';
+      openModal('auditModal');
+    }
+
+    async function executeAudit(dryRun) {
+      const container = document.getElementById('auditResults');
+      container.innerHTML = '<p class="text-xs text-slate-400">Running deadline audit...</p>';
+      const res = await callBackend('apiRunDeadlineAudit', dryRun);
+      if (!res.alerts || res.alerts.length === 0) {
+        container.innerHTML = '<div class="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-xs text-emerald-300">All active goals are well ahead of their deadlines. No alerts needed!</div>';
+        return;
+      }
+      container.innerHTML = `
+        <div class="text-xs font-semibold text-amber-300">${res.dryRun ? 'Dry-run preview:' : 'Sent'} ${res.alertsTriggered} automated email alert(s)</div>
+        ${res.alerts.map(a => `
+          <div class="rounded-xl border border-slate-800 bg-slate-950/80 p-3.5 text-xs space-y-1">
+            <div class="flex items-center justify-between">
+              <strong class="text-white">${escapeHtml(a.goalName)}</strong>
+              <span class="rounded-full px-2 py-0.5 text-[10px] font-bold ${a.alertType === 'OVERDUE_ALERT' ? 'bg-rose-500/20 text-rose-300' : 'bg-amber-500/20 text-amber-300'}">${a.alertType}</span>
+            </div>
+            <div class="text-slate-400">To: <span class="text-slate-200">${escapeHtml(a.recipient)}</span> • Remaining: <strong>$${a.remainingAmount.toLocaleString()}</strong></div>
+            <div class="text-sky-300">${escapeHtml(a.subject)}</div>
+          </div>
+        `).join('')}
+      `;
+      if (!dryRun) showToast(`Sent ${res.alertsTriggered} Gmail deadline alert(s)!`);
+    }
+
+    function openSettingsModal() { openModal('settingsModal'); }
+    async function handleSaveApiKey(e) {
+      e.preventDefault();
+      const key = document.getElementById('groqKeyInput').value.trim();
+      if (!key) return;
+      await callBackend('apiSaveGroqApiKey', key);
+      closeModal('settingsModal');
+      showToast('Groq API key saved securely.');
+    }
+
+    function showToast(msg) {
+      const box = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      el.className = 'rounded-xl border border-emerald-500/40 bg-slate-900/95 px-4 py-2.5 text-xs font-semibold text-emerald-300 shadow-xl';
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => el.remove(), 3200);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    window.addEventListener('DOMContentLoaded', refreshDashboard);
+  </script>
+</body>
+</html>
